@@ -150,9 +150,9 @@ recall@10, averaged over 5 seeds and about 2,200 users each.
 - **Small, old dataset.** The data is a 2016-era snapshot from about 11k users, and only 2,436
   users are in the evaluation. Differences of about 0.002 in precision are within noise.
 - **The dataset is old, so modern libraries match poorly.** The data is a 2016-era snapshot. In a
-  live test on a recent library only about 14% of played games matched, and the rest were released
-  after the dataset (for example Hollow Knight, Cuphead, Days Gone). Those games are reported as
-  "unknown" and ignored. The app works best for libraries of roughly 2010-2016 games.
+  live test on a recent library, 13 of 56 played games (about 23%) matched, and most of the rest were
+  released after the dataset (for example Hollow Knight, Cuphead, Days Gone). Those games are
+  reported as "unknown" and ignored. The app works best for libraries of roughly 2010-2016 games.
 - **Name matching is heuristic.** Names are compared as lowercase alphanumerics. As a fallback,
   trailing edition words (Legacy, Remastered, Definitive Edition, GOTY, Beta, and similar) are
   stripped, but never when that would be ambiguous. Different games stay separate ("Don't Starve"
@@ -160,7 +160,9 @@ recall@10, averaged over 5 seeds and about 2,200 users each.
 - **Offline metrics only.** Precision and recall on hidden games measure "will they play it", not
   "will they enjoy it".
 - **Only numeric SteamID64 is supported** (no vanity URLs). The live Steam API path is covered by
-  mocked tests, and I have not run it against Steam in this repo.
+  mocked tests, and was also run end to end against a real account with
+  `python -m src.check_steam <SteamID64>` (fetch, hours, matching, recommendations). The Streamlit
+  Steam ID tab itself was only tested headlessly, not clicked through in a browser.
 - **ALS (`implicit`) was not tried.** It is optional and often hard to install on Windows.
   TruncatedSVD covers the matrix-factorization comparison.
 - **Coverage trade-off.** The tuned models are more accurate but lean more toward popular games.
