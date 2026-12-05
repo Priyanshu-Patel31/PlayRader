@@ -1,4 +1,4 @@
-# Steam Game Recommender
+# PlayRader
 
 A game recommender for Steam players built with **collaborative filtering on playtime**
 (classical ML only: pandas, scikit-learn, scipy). Give it the games you've played and it
