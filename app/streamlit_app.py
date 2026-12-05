@@ -75,7 +75,8 @@ def manual_tab(id_maps, model, fallback) -> None:
 
 
 def main() -> None:
-    st.title("Steam Game Recommender")
+    st.title("PlayRader")
+    st.caption("Steam game recommender")
     st.write("Collaborative filtering on playtime: players who play what you play also play...")
     id_maps, model, fallback = load_models()
     steam_tab, pick_tab = st.tabs(["Steam ID", "Pick games (no API key needed)"])
