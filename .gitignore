@@ -1,0 +1,25 @@
+# Secrets
+.env
+
+# Virtual environment
+venv/
+.venv/
+
+# Raw data (never commit)
+data/raw/
+archive/
+archive.zip
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Processed data can be regenerated
+data/processed/*
+!data/processed/.gitkeep
+
+# OS / editor
+.DS_Store
+.vscode/

@@ -1,0 +1,127 @@
+# Steam Game Recommender
+
+A game recommender for Steam players built with **collaborative filtering on playtime**
+(classical ML only: pandas, scikit-learn, scipy). Give it the games you've played and it
+suggests games you haven't, either from your Steam library via the Steam Web API or from a
+list you pick by hand.
+
+## Results
+
+Dataset: Kaggle "Steam Video Games" (`steam-200k.csv`). After keeping play rows only and users
+with at least 5 played games: **2,436 users, 3,544 games, 99.8% sparse.** Each user's games are
+split 80/20 (fixed seed 42). Metrics are averaged over all 2,436 users at K = 10.
+
+| Model | Precision@10 | Recall@10 | Coverage |
+|---|---|---|---|
+| Popularity baseline | 0.0671 | 0.2001 | 0.9% |
+| SVD (k=50, untuned) | 0.0617 | 0.1816 | 10.1% |
+| SVD tuned (binary, k=5) | 0.0836 | 0.2452 | 2.7% |
+| Item-KNN (n=50, untuned) | 0.0895 | 0.2894 | 34.2% |
+| **Item-KNN tuned (binary, n=2000)** | **0.0939** | **0.3097** | 26.2% |
+
+Full table, including the log and percentile score variants: `data/processed/results.csv`
+(regenerate with `python -m src.run_comparison`).
+
+### Is the ranking real? Repeated splits
+
+A single split on about 2.4k users is noisy, so the three main models were re-evaluated on **5
+different random 80/20 splits** (seeds 42-46). Values are mean ± std across splits.
+
+| Model | Precision@10 | Recall@10 | Coverage |
+|---|---|---|---|
+| Popularity | 0.0675 ± 0.0008 | 0.2001 ± 0.0047 | 0.8% |
+| SVD (binary, k=5) | 0.0843 ± 0.0013 | 0.2458 ± 0.0038 | 2.8% |
+| **Item-KNN (binary, n=2000)** | **0.0949 ± 0.0013** | **0.3098 ± 0.0053** | 27.3% |
+
+Item-KNN beat both other models on precision in 5 of 5 splits, and the gaps (about 0.01) are
+roughly ten times the split-to-split spread (about 0.001). Caveat: the hyperparameters were tuned
+on a validation split inside the seed-42 training data, so the tuned models' numbers on other
+seeds are very slightly optimistic. Reproduce with `python -m src.cross_validate`.
+
+### What the results say
+
+- **Item-based KNN is the best model**, about 40% better than popularity in precision and 55% in
+  recall.
+- **SVD only beats popularity after tuning.** With its default 50 components it scored *below* the
+  baseline. The data has only about 19 games per user, so extra components fit noise. A validation
+  search picked k=5.
+- **Binary "played / not played" beat playtime weighting.** `log1p(hours)` and per-game percentile
+  scores never beat plain binary on this metric. The test question is "will the user play this game
+  at all?", which binary matches directly. The weighted scores do give higher coverage (more varied
+  recommendations) at a small cost in accuracy.
+- **Tuning used a validation split inside the training data.** The test set was only used to report
+  final numbers. Several first-guess optima sat at the edge of the search grid, so the grids were
+  extended until the optimum was inside them.
+
+## How it works
+
+1. **Cleaning** (`src/data.py`): keep only `play` rows. In the raw file, `purchase` rows always
+   have value 1.0, which is a flag and not hours. Exact duplicates are dropped and the rest summed.
+2. **Features** (`src/features.py`): confidence scores (binary, `log1p(hours)`, per-game percentile,
+   fit on training data only), one `IdMaps` object for user and game indices, and a sparse
+   `csr_matrix`.
+3. **Evaluation** (`src/evaluate.py`): per-user 80/20 holdout, Precision@K, Recall@K, coverage.
+4. **Models** (`src/models/`): popularity, item-KNN (cosine similarity), and TruncatedSVD. All share
+   `fit(train_matrix)` and `recommend(user_index, k)`.
+5. **Explanations:** for each recommendation the app shows which of *your* games drove it
+   ("because you played Portal, Half-Life 2"), computed from the item-KNN similarity scores.
+6. **Steam integration** (`src/steam_api.py`): fetch a library, match game names after
+   normalising punctuation and case, and handle cold start.
+
+### Cold start
+
+| Situation | Behaviour |
+|---|---|
+| At least one of your played games is in the dataset | Personalised item-KNN |
+| None match, or your library is empty | Popularity fallback, clearly flagged in the app |
+| Private profile | A clear error message |
+| Games not in the dataset | Ignored for scoring, and listed in the app |
+
+## Setup (Windows)
+
+```bash
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+1. Download `steam-200k.csv` from Kaggle and place it at `data/raw/steam-200k.csv`.
+2. For the Steam ID tab, copy `.env.example` to `.env` and set `STEAM_API_KEY`
+   (get one at https://steamcommunity.com/dev/apikey). The "Pick games" tab needs no key.
+
+```bash
+pytest                                  # run the tests
+python -m src.run_comparison            # reproduce the results table
+streamlit run app/streamlit_app.py      # launch the app
+```
+
+## Project structure
+
+```
+src/        config, data, features, evaluate, steam_api, tune_knn, tune_svd, run_comparison,
+            cross_validate, check_steam (live API smoke test)
+src/models/ baseline, item_knn, mf
+app/        streamlit_app.py
+tests/      pytest tests for cleaning, features, metrics, models, Steam API (mocked)
+notebooks/  01_explore.ipynb (data exploration)
+```
+
+## Limitations
+
+- **Small, old dataset.** The data is a 2016-era snapshot from about 11k users, and only 2,436
+  users are in the evaluation. Differences of about 0.002 in precision are within noise.
+- **The dataset is old, so modern libraries match poorly.** The data is a 2016-era snapshot. In a
+  live test on a recent library only about 14% of played games matched, and the rest were released
+  after the dataset (for example Hollow Knight, Cuphead, Days Gone). Those games are reported as
+  "unknown" and ignored. The app works best for libraries of roughly 2010-2016 games.
+- **Name matching is heuristic.** Names are compared as lowercase alphanumerics. As a fallback,
+  trailing edition words (Legacy, Remastered, Definitive Edition, GOTY, Beta, and similar) are
+  stripped, but never when that would be ambiguous. Different games stay separate ("Don't Starve"
+  vs "Don't Starve Together", "Sniper Elite 3" vs "4").
+- **Offline metrics only.** Precision and recall on hidden games measure "will they play it", not
+  "will they enjoy it".
+- **Only numeric SteamID64 is supported** (no vanity URLs). The live Steam API path is covered by
+  mocked tests, and I have not run it against Steam in this repo.
+- **ALS (`implicit`) was not tried.** It is optional and often hard to install on Windows.
+  TruncatedSVD covers the matrix-factorization comparison.
+- **Coverage trade-off.** The tuned models are more accurate but lean more toward popular games.
