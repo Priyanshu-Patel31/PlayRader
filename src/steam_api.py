@@ -76,6 +76,7 @@ def fetch_owned_games(steam_id: str, api_key: str) -> pd.DataFrame:
         raise PrivateProfileError("No game data returned: the profile's game details look private.")
     games = body.get("games", [])
     return pd.DataFrame({
+        "appid": [g.get("appid") for g in games],     # kept for exact matching in later phases
         "game": [g.get("name", "") for g in games],
         "hours": [g.get("playtime_forever", 0) / 60 for g in games],   # API gives minutes
     })

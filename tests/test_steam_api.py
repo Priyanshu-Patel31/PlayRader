@@ -48,6 +48,12 @@ def test_fetch_converts_minutes_to_hours(monkeypatch):
     assert library["hours"].tolist() == [1.5, 0.0]
 
 
+def test_fetch_keeps_appid(monkeypatch):
+    _mock_get(monkeypatch, {"response": {"game_count": 1, "games": [
+        {"appid": 620, "name": "Portal 2", "playtime_forever": 60}]}})
+    assert fetch_owned_games(STEAM_ID, SECRET)["appid"].tolist() == [620]
+
+
 def test_private_profile_raises(monkeypatch):
     _mock_get(monkeypatch, {"response": {}})
     with pytest.raises(PrivateProfileError):
@@ -143,6 +149,7 @@ def test_edition_stripped_key_only_strips_trailing_words():
         ("Horizon Zero Dawn™ Complete Edition", "Horizon Zero Dawn"),
         ("Don't Starve Together Beta", "Don't Starve Together"),
         ("Fallout 3 Game of the Year Edition", "Fallout 3"),
+        ("Grand Theft Auto IV: The Complete Edition", "Grand Theft Auto IV"),
     ]
     for edition_name, base_name in same:
         assert edition_stripped_key(edition_name) == edition_stripped_key(base_name)

@@ -30,11 +30,16 @@ class ItemKNNRecommender:
         """Top-k unplayed games for a user who is a row of the training matrix."""
         return self.recommend_for_vector(self._train_matrix[user_index], k)
 
-    def recommend_for_vector(self, user_vector: csr_matrix, k: int) -> list[int]:
-        """Top-k games for any (1 x n_games) vector, e.g. a brand-new user. Played games excluded."""
+    def recommend_for_vector(
+        self, user_vector: csr_matrix, k: int, exclude: list[int] | None = None
+    ) -> list[int]:
+        """Top-k games for any (1 x n_games) vector, e.g. a brand-new user.
+
+        `exclude` = game indices never to recommend; by default, every game in the vector.
+        """
         scores = (user_vector @ self._item_similarity).toarray().ravel()
         scores = scores + POPULARITY_TIE_BREAK * self._popularity
-        scores[user_vector.indices] = -np.inf                # never recommend played games
+        scores[user_vector.indices if exclude is None else exclude] = -np.inf  # never recommend played games
         top = np.argpartition(-scores, k)[:k]
         return [int(i) for i in top[np.argsort(-scores[top])]]
 

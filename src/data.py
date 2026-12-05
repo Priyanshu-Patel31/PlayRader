@@ -55,7 +55,7 @@ _EDITION_WORDS = (
 )
 # Only TRAILING edition words, so real titles like "Special Forces" are untouched.
 _TRAILING_EDITION = re.compile(
-    rf"(?:\s+(?:{_EDITION_WORDS})\s+edition|\s+remastered|\s+remaster|\s+legacy|\s+beta|\s+goty)+$"
+    rf"(?:\s+(?:the\s+)?(?:{_EDITION_WORDS})\s+edition|\s+remastered|\s+remaster|\s+legacy|\s+beta|\s+goty)+$"
 )
 
 

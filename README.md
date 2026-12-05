@@ -99,12 +99,51 @@ streamlit run app/streamlit_app.py      # launch the app
 
 ```
 src/        config, data, features, evaluate, steam_api, tune_knn, tune_svd, run_comparison,
-            cross_validate, check_steam (live API smoke test)
+            cross_validate, check_steam (live API smoke test),
+            metadata, bridge, bridge_eval (tested extension, not used by the app)
 src/models/ baseline, item_knn, mf
 app/        streamlit_app.py
 tests/      pytest tests for cleaning, features, metrics, models, Steam API (mocked)
 notebooks/  01_explore.ipynb (data exploration)
 ```
+
+## Extension tested and not adopted: tag bridge for games missing from the dataset
+
+**Idea.** A modern game you played (say Hollow Knight) is not in the 2016 dataset, so item-KNN
+ignores it. Using SteamSpy user tags, map each such game to its most similar dataset games and add
+those to your profile, weighted by tag similarity.
+
+**What was built.** `src/metadata.py` maps dataset names to Steam appids (store search, exact name
+match only, ambiguous names refused) and fetches tags, with on-disk caching and polite rate
+limiting. `src/bridge.py` builds the tag-similarity index and the bridged profile.
+
+**Coverage.** Steam's old app list endpoint is gone and SteamSpy's catalogue misses major games, so
+names are matched one search at a time. On a random sample of 200 games, 64.5% mapped (58.5% of
+plays). Failures are mostly delisted or renamed games. The 300 most-played games carry 62.6% of all
+plays, and 66% of them got usable tags.
+
+**Qualitative check on a real library.** 31 of 43 unmatched played games found a neighbour, and the
+links looked sensible (Celeste to Super Meat Boy, Sniper Elite 4 to Sniper Elite 3, Resident Evil 7
+to Outlast). Only 2 of the top 10 recommendations changed.
+
+**Simulated test** (`python -m src.bridge_eval`). Hide some of each user's tagged training games as
+if they were unknown, then compare predictions of their held-out games. Settings were fixed before
+looking at results: 3 neighbours, minimum similarity 0.5. The random control adds random tagged
+games with the same weights, to check that similarity matters. Values are precision@10 and
+recall@10, averaged over 5 seeds and about 2,200 users each.
+
+| Hidden | No bridge | Tag bridge | Random control | Nothing hidden |
+|---|---|---|---|---|
+| 50% (pre-set) | 0.0962 / 0.2836 | 0.0911 / 0.2720 | 0.0841 / 0.2376 | 0.0985 / 0.3030 |
+| 90% (exploratory) | 0.0876 / 0.2373 | 0.0859 / 0.2473 | 0.0703 / 0.1791 | 0.0989 / 0.2988 |
+
+- The bridge **beat the random control** in both settings (significant), so tag similarity does
+  carry signal.
+- It did **not beat doing nothing**. At 50% hidden it was significantly worse (precision -0.0051).
+  At 90% hidden, a setting chosen after seeing the first result, the differences were not
+  significant (precision -0.0017, recall +0.0100, 95% interval -0.0008 to +0.0209).
+- **Decision:** not integrated into the app. The effect is not demonstrated, and it only reaches the
+  roughly 300 tagged dataset games.
 
 ## Limitations
 
